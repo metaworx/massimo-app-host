@@ -30,6 +30,7 @@ NIGHTLY = "ch.metaworx.massimo.nightly"
 FILES = {
     "CNAME",
     ".nojekyll",
+    "index.html",
     "add.html",
     "add.js",
     "app-host.css",

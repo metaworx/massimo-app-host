@@ -25,6 +25,7 @@ import urllib.parse
 BASE = "https://app.massimo.metaworx.ch"
 # path -> (file of the folder, content types accepted)
 PAGES = {
+    "/": ("index.html", ("text/html",)),
     "/add": ("add.html", ("text/html",)),
     "/privacy": ("privacy.html", ("text/html",)),
     "/.well-known/assetlinks.json": (".well-known/assetlinks.json", ("application/json",)),

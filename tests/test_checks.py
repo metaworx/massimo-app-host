@@ -50,7 +50,7 @@ def write(folder, rel, data):
 
 def make(folder, links=None):
     """The folder of a good build."""
-    for rel in ("add.html", "add.js", "app-host.css", "privacy.html"):
+    for rel in ("index.html", "add.html", "add.js", "app-host.css", "privacy.html"):
         write(folder, rel, f"content of {rel}\n")
     write(folder, "CNAME", "app.massimo.metaworx.ch\n")
     write(folder, ".nojekyll", "")
@@ -135,7 +135,7 @@ class FolderTest(unittest.TestCase):
         for name, links in cases.items():
             with self.subTest(name):
                 write(self.dir, ".well-known/assetlinks.json", json.dumps(links))
-                make_rest = [r for r in ("add.html", "add.js", "app-host.css", "privacy.html", "CNAME", ".nojekyll")]
+                make_rest = [r for r in ("index.html", "add.html", "add.js", "app-host.css", "privacy.html", "CNAME", ".nojekyll")]
                 for rel in make_rest:
                     write(self.dir, rel, "x\n" if rel != "CNAME" else "app.massimo.metaworx.ch\n")
                 self.assertNotEqual(check_folder.check(self.dir)[0], [])

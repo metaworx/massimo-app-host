@@ -30,14 +30,14 @@ to name another app.
    published from is in the run's summary, with the finished
    `assetlinks.json`.
 3. **Check the folder** (`tests/check_folder.py`) before anything is
-   published: exactly the files the host serves and no other, no link among
+   published: exactly the files the host serves (`index.html` and the others) and no other, no link among
    them, `CNAME` is `app.massimo.metaworx.ch`, and `assetlinks.json` parses and
    names the packages `ch.metaworx.massimo` and `ch.metaworx.massimo.nightly`
    and no other, with fingerprints in Android's form, none twice.
 4. **Deploy** it with GitHub Pages (`actions/upload-pages-artifact` with
    `include-hidden-files`, since `.well-known` starts with a dot, then
    `actions/deploy-pages`).
-5. **Check the published site** (`tests/check_site.py`): `/add`, `/privacy`,
+5. **Check the published site** (`tests/check_site.py`): `/`, `/add`, `/privacy`,
    `/.well-known/assetlinks.json`, `/add.js` and `/app-host.css` answer
    `200`, with their content type and **without a redirect** (Android
    verifies `assetlinks.json` only where it is served without one), and with the
