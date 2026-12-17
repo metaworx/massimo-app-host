@@ -1,0 +1,131 @@
+name: Publish the app's host
+
+# Publishes https://app.massimo.metaworx.ch (README.md): the pages of
+# packaging/app-host/ in metaworx/massimo, as its public main has them, with the
+# assetlinks.json that packaging/app-host/build.sh makes from the app's
+# signing certificates. Run by hand (workflow_dispatch); no push, schedule or
+# secret starts or feeds it, and no copy of the pages lives here.
+#
+# Before anything is published the folder is checked (tests/check_folder.py:
+# exactly the files the host serves, the CNAME, assetlinks.json parsing and
+# naming the app's two packages). After the deploy the published site is
+# checked (tests/check_site.py): each file answers 200 with its content type,
+# without a redirect, with the bytes that were deployed.
+on:
+  workflow_dispatch:
+    inputs:
+      play_fingerprint:
+        description: The SHA-256 fingerprint of Google Play's app signing certificate (the Play Console, App signing), where fingerprints.txt in metaworx/massimo does not hold it.
+        type: string
+        default: ''
+      without_play:
+        description: Publish without Google Play's certificate. The app from Play then does not open the host's links; a warning says so.
+        type: boolean
+        default: false
+      check_published:
+        description: Check the published site at https://app.massimo.metaworx.ch after the deploy. Needs the DNS record and the custom domain; leave it on once they are there.
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build and check the pages
+    runs-on: ubuntu-latest
+    outputs:
+      commit: ${{ steps.build.outputs.commit }}
+      manifest: ${{ steps.build.outputs.manifest }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: host
+          persist-credentials: false
+
+      # The checks are tested before they judge anything.
+      - name: Test the checks
+        run: python3 host/tests/test_checks.py
+
+      # The public main of the project: the commit this run publishes. Only
+      # the pages and the certificates build.sh reads.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: metaworx/massimo
+          ref: main
+          path: massimo
+          sparse-checkout: |
+            packaging/app-host
+            app/android/signing
+          persist-credentials: false
+
+      - name: Build the pages
+        id: build
+        env:
+          PLAY_FINGERPRINT: ${{ inputs.play_fingerprint }}
+          WITHOUT_PLAY: ${{ inputs.without_play }}
+        run: |
+          set -euo pipefail
+          args=()
+          if [ -n "$PLAY_FINGERPRINT" ]; then
+            args+=(--fingerprint "play=${PLAY_FINGERPRINT}")
+          fi
+          if [ "$WITHOUT_PLAY" = "true" ]; then
+            args+=(--without play)
+          fi
+          massimo/packaging/app-host/build.sh --out "$RUNNER_TEMP/site" ${args[@]+"${args[@]}"}
+          python3 host/tests/check_folder.py "$RUNNER_TEMP/site" --manifest "$RUNNER_TEMP/manifest.json"
+          commit=$(git -C massimo rev-parse HEAD)
+          {
+            echo "commit=${commit}"
+            echo "manifest=$(cat "$RUNNER_TEMP/manifest.json")"
+          } >> "$GITHUB_OUTPUT"
+          {
+            echo "Published from the commit ${commit} of metaworx/massimo."
+            echo
+            echo "assetlinks.json:"
+            echo '```json'
+            cat "$RUNNER_TEMP/site/.well-known/assetlinks.json"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      # The folder .well-known and the file .nojekyll start with a dot.
+      - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
+        with:
+          path: ${{ runner.temp }}/site
+          include-hidden-files: true
+
+  deploy:
+    name: Deploy the pages
+    needs: build
+    runs-on: ubuntu-latest
+    concurrency:
+      group: pages
+      cancel-in-progress: false
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    permissions:
+      pages: write
+      id-token: write
+    steps:
+      - uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
+        id: deployment
+
+  check:
+    name: Check the published site
+    needs: [build, deploy]
+    if: ${{ inputs.check_published }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Check the site
+        env:
+          MANIFEST: ${{ needs.build.outputs.manifest }}
+        run: |
+          set -euo pipefail
+          printf '%s' "$MANIFEST" > "$RUNNER_TEMP/manifest.json"
+          python3 tests/check_site.py "$RUNNER_TEMP/manifest.json"
