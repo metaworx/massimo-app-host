@@ -20,6 +20,10 @@ import unittest
 import check_folder
 import check_site
 
+# The tests make the checks fail on purpose: those lines are plain output here,
+# never the error annotations of the workflow run that runs the tests.
+os.environ.pop("GITHUB_ACTIONS", None)
+
 # Fingerprints made up for the tests, distinct, in Android's form.
 APP = ":".join(f"{(i * 7 + 1) % 256:02X}" for i in range(32))
 PLAY = ":".join(f"{(i * 11 + 3) % 256:02X}" for i in range(32))
